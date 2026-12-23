@@ -18,6 +18,17 @@ window.__ModuleLoader__.load({
       idLabel: '会话 ID',
       warning: '这会永久删除 DSH 中的会话记录，无法恢复。项目文件、Git 分支和附件不会受影响。',
       running: '先停止这个会话正在运行的任务。',
+      activityHeading: '删除前会停止以下活动',
+      activityTurn: '进行中的回合',
+      activitySubagentOne: '{count} 个运行中的子智能体：{names}',
+      activitySubagentOther: '{count} 个运行中的子智能体：{names}',
+      activityJobOne: '{count} 个后台任务：{names}',
+      activityJobOther: '{count} 个后台任务：{names}',
+      activityScheduleOne: '{count} 条定时提醒：{names}',
+      activityScheduleOther: '{count} 条定时提醒：{names}',
+      activityOtherOne: '{count} 项其他活动（{kind}）',
+      activityOtherOther: '{count} 项其他活动（{kind}）',
+      activitySeparator: '、',
       descendants: '还会同时删除 {count} 个内部子会话。',
       cancel: '取消',
       delete: '删除会话',
@@ -41,6 +52,17 @@ window.__ModuleLoader__.load({
       idLabel: 'Session ID',
       warning: 'This permanently deletes the session record in DSH. It cannot be undone. Project files, Git branches, and attachments are unaffected.',
       running: 'The session’s running task will be stopped first.',
+      activityHeading: 'Work that will be stopped before deletion',
+      activityTurn: 'The turn in progress',
+      activitySubagentOne: '{count} running subagent: {names}',
+      activitySubagentOther: '{count} running subagents: {names}',
+      activityJobOne: '{count} background job: {names}',
+      activityJobOther: '{count} background jobs: {names}',
+      activityScheduleOne: '{count} scheduled reminder: {names}',
+      activityScheduleOther: '{count} scheduled reminders: {names}',
+      activityOtherOne: '{count} other activity ({kind})',
+      activityOtherOther: '{count} other activities ({kind})',
+      activitySeparator: ', ',
       descendants: '{count} internal child session(s) will also be deleted.',
       cancel: 'Cancel',
       delete: 'Delete session',
@@ -89,6 +111,10 @@ window.__ModuleLoader__.load({
 .dshsm-dialog p { margin: 10px 0 0; }
 .dshsm-dialog .dshsm-secondary { color: var(--dsw-alias-label-secondary); }
 .dshsm-dialog .dshsm-warning { color: var(--dsw-alias-label-secondary); }
+.dshsm-activities { margin-top: 10px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.dshsm-activities > p { margin: 0; }
+.dshsm-activities ul { margin: 6px 0 0; padding-left: 18px; }
+.dshsm-activities li + li { margin-top: 2px; }
 .dshsm-target { margin-top: 14px; }
 .dshsm-target-title {
   display: -webkit-box;
@@ -316,6 +342,25 @@ window.__ModuleLoader__.load({
       return t(key)
     }
 
+    function activityLine(activity, t) {
+      const items = Array.isArray(activity?.items) ? activity.items : []
+      const names = items.map(item => item.label || item.id).join(t('activitySeparator'))
+      const count = items.length || 1
+      const plural = count === 1 ? 'One' : 'Other'
+      switch (activity?.kind) {
+        case 'turn':
+          return t('activityTurn')
+        case 'subagent':
+          return t(`activitySubagent${plural}`, { count, names })
+        case 'job':
+          return t(`activityJob${plural}`, { count, names })
+        case 'schedule':
+          return t(`activitySchedule${plural}`, { count, names })
+        default:
+          return t(`activityOther${plural}`, { count, kind: String(activity?.kind ?? '') })
+      }
+    }
+
     const TERMINAL_ERRORS = new Set([
       'forbidden',
       'unauthorized',
@@ -334,13 +379,17 @@ window.__ModuleLoader__.load({
 
     async function performDeletion(ctx, entry, token, text, wasCurrent) {
       try {
-        await requestJson('/delete', {
+        const result = await requestJson('/delete', {
           method: 'POST',
           mutation: true,
           body: { token },
         })
         const current = currentSessionIdOf(ctx)
-        if (current === entry.sessionId || (current === undefined && wasCurrent)) {
+        const deletedIds = Array.isArray(result?.deletedIds) ? result.deletedIds : []
+        const currentDeleted = current === undefined
+          ? wasCurrent
+          : current === entry.sessionId || deletedIds.includes(current)
+        if (currentDeleted) {
           clearCurrentSession(ctx)
         }
         await refreshAfterDelete(ctx)
@@ -440,6 +489,19 @@ window.__ModuleLoader__.load({
       }
 
       const title = entry.displayTitle || entry.sessionId
+      const activityItems = Array.isArray(preview?.activities) ? preview.activities : []
+      const activityBlock = preview?.running
+        ? h('div', { className: 'dshsm-activities', id: 'dshsm-activities', key: 'activities' },
+          activityItems.length > 0
+            ? h(React.Fragment, null,
+              h('p', { key: 'activityHeading' }, t('activityHeading')),
+              h('ul', { key: 'activityList' }, activityItems.map((activity, index) => h(
+                'li',
+                { key: `${activity.kind}-${index}` },
+                activityLine(activity, t),
+              ))))
+            : h('p', { className: 'dshsm-secondary', key: 'running' }, t('running')))
+        : null
       let content
       if (phase === 'checking') {
         content = [
@@ -458,7 +520,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshsm-target-id' }, `${t('idLabel')} ${entry.sessionId}`),
           ),
           h('p', { id: 'dshsm-description', className: 'dshsm-warning', key: 'warning' }, t('warning')),
-          preview?.running ? h('p', { className: 'dshsm-secondary', key: 'running' }, t('running')) : null,
+          activityBlock,
           preview?.descendantCount > 0
             ? h('p', { className: 'dshsm-secondary', key: 'children' }, t('descendants', { count: preview.descendantCount }))
             : null,
@@ -497,7 +559,7 @@ window.__ModuleLoader__.load({
         role: 'dialog',
         'aria-modal': 'true',
         'aria-labelledby': 'dshsm-title',
-        'aria-describedby': 'dshsm-description',
+        'aria-describedby': activityBlock ? 'dshsm-description dshsm-activities' : 'dshsm-description',
         onCancel: (event) => {
           event.preventDefault()
           closeDelete()

@@ -1,7 +1,7 @@
 {
   "name": "@xk8k/dsh-session-manager",
-  "version": "0.1.0",
-  "description": "Permanently delete a DSH session from its existing session menu, with a confirmation step.",
+  "version": "0.1.1",
+  "description": "Permanently delete a DSH session from its existing session menu after previewing its running work and internal child sessions.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -34,6 +34,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "dsh": {
@@ -49,7 +51,7 @@
     }
   },
   "engines": {
-    "dsh": "0.3.0-rc.4",
+    "dsh": "^0.3.0-rc.4",
     "node": "^22.15.0 || >=24.0.0"
   },
   "scripts": {

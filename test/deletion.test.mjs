@@ -16,7 +16,7 @@ function record(id, createdAt, extra = {}) {
   }
 }
 
-function fakeContext(records) {
+function fakeContext(records, activityBySession = {}) {
   const map = new Map(records.map(row => [row.header.id, row]))
   const sessions = {
     get: id => map.get(id)?.live ?? undefined,
@@ -29,6 +29,12 @@ function fakeContext(records) {
       if (name === 'agents') return { get: id => map.get(id)?.agent }
       if (name === 'sessions') return sessions
       return undefined
+    },
+    waterfall(name, input) {
+      if (name === 'workspace/session-activity') {
+        return Promise.resolve(activityBySession[input.sessionId] ?? [])
+      }
+      return Promise.resolve([])
     },
   }
 }
@@ -86,6 +92,67 @@ test('an expired preview never reaches the deletion body', async () => {
   const preview = await service.preview('root', 'peer-a')
   service.previews.get(preview.token).expiresAt = Date.now() - 1
   assert.throws(() => service.delete(preview.token, 'peer-a'), { code: 'preview-expired' })
+})
+
+test('a preview reports workspace activity even when the agent is idle, and activity changes invalidate it', async () => {
+  const records = [record('root', 1)]
+  const activity = {
+    root: [
+      { kind: 'job', items: [{ id: 'job-1', label: 'Build' }] },
+      { kind: 'schedule', items: [{ id: 'task-1', label: 'Daily report' }] },
+    ],
+  }
+  const service = new SessionDeletionService(fakeContext(records, activity))
+  service.validateStorage = async () => {}
+
+  const preview = await service.preview('root', 'peer-a')
+  assert.equal(preview.running, true)
+  assert.deepEqual(preview.activities, activity.root)
+  assert.deepEqual((await service.planFor('root')).runningIds, [])
+
+  activity.root.push({ kind: 'job', items: [{ id: 'job-2', label: 'New job' }] })
+  await assert.rejects(() => service.delete(preview.token, 'peer-a'), { code: 'preview-stale' })
+})
+
+test('a remaining background job keeps the session busy until stop providers clear it', async () => {
+  const records = [record('root', 1)]
+  const activity = { root: [{ kind: 'job', items: [{ id: 'job-1', label: 'Build' }] }] }
+  const ctx = fakeContext(records, activity)
+  ctx.parallel = async () => {}
+  const service = new SessionDeletionService(ctx)
+  service.validateStorage = async () => {}
+
+  const preview = await service.preview('root', 'peer-a')
+  await assert.rejects(() => service.delete(preview.token, 'peer-a'), { code: 'session-busy' })
+
+  ctx.parallel = async () => { activity.root = [] }
+  service.deleteOne = async sessionId => ({ sessionId, warnings: [] })
+  const stopped = await service.preview('root', 'peer-a')
+  const result = await service.delete(stopped.token, 'peer-a')
+  assert.deepEqual(result.deletedIds, ['root'])
+  assert.equal(result.descendantCount, 0)
+})
+
+test('nested subagent activity is merged instead of reported once per reporting session', async () => {
+  const records = [
+    record('root', 1),
+    record('a', 2, { parentSession: 'root', origin: 'subagent' }),
+    record('b', 3, { parentSession: 'a', origin: 'subagent' }),
+  ]
+  const activity = {
+    root: [{ kind: 'subagent', items: [{ id: 'b', label: 'B' }] }],
+    a: [{ kind: 'subagent', items: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }],
+    b: [{ kind: 'turn' }],
+  }
+  const service = new SessionDeletionService(fakeContext(records, activity))
+  service.validateStorage = async () => {}
+
+  const preview = await service.preview('root', 'peer-a')
+  const subagents = preview.activities.filter(entry => entry.kind === 'subagent')
+  assert.equal(subagents.length, 1)
+  assert.deepEqual(subagents[0].items.map(item => item.id).sort(), ['a', 'b'])
+  assert.equal(preview.activities.filter(entry => entry.kind === 'turn').length, 1)
+  assert.equal(preview.descendantCount, 2)
 })
 
 test('projection cache tombstones block late writes for the deleted lifecycle only', async () => {

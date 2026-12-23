@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session manager",
-    "description": "Permanently delete a session from DSH's existing session-row ⋯ or context menu, after confirming its impact. The confirmation closes immediately and deletion finishes in the background; a successful deletion removes the session from the list, and failures show an alert. Project files, Git branches, uploaded attachments, and other sessions are kept. The current version supports DSH's JSONL session storage only."
+    "description": "Permanently delete a session from DSH's existing session-row ⋯ or context menu, after confirming its title, ID, internal child count, and any active work that will be stopped first: a running turn, background jobs, scheduled reminders, or running subagents. The confirmation closes immediately and deletion finishes in the background; a successful deletion removes the session from the list, and failures show an alert. Project files, Git branches, uploaded attachments, and other sessions are kept. The current version supports DSH's JSONL session storage only."
   }
 }
