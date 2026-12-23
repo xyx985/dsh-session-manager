@@ -1,0 +1,3 @@
+- insert:
+    - id: xk8k-session-manager
+      name: '@xk8k/dsh-session-manager'
