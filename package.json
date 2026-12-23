@@ -3,6 +3,22 @@
   "version": "0.1.0",
   "description": "Permanently delete a DSH session from its existing session menu, with a confirmation step.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xyx985/dsh-session-manager.git"
+  },
+  "homepage": "https://github.com/xyx985/dsh-session-manager#readme",
+  "bugs": {
+    "url": "https://github.com/xyx985/dsh-session-manager/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session-management",
+    "session-delete",
+    "cordis"
+  ],
   "type": "module",
   "exports": {
     ".": "./lib/index.js",
@@ -38,6 +54,7 @@
   },
   "scripts": {
     "check": "node --check lib/index.js && node --check lib/deletion.js && node --check lib/session-files.js && node --check lib/projection-cache.js && node --check client.js",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "prepublishOnly": "npm run check && npm test"
   }
 }
