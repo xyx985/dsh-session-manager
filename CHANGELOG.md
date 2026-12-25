@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — 2026-12-25
+
+### Changed
+
+- Replaced the trash icon with a neutral conversation-list icon for the broader session-management direction.
+
 ## 0.1.1 — 2026-12-23
 
 ### Added

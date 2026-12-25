@@ -1,6 +1,6 @@
 {
   "name": "@xk8k/dsh-session-manager",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Permanently delete a DSH session from its existing session menu after previewing its running work and internal child sessions.",
   "license": "MIT",
   "repository": {
