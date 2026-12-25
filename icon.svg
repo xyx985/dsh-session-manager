@@ -1,9 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
-  <path d="M8.9 5.75h18.2a4.4 4.4 0 0 1 4.4 4.4v12.7a4.4 4.4 0 0 1-4.4 4.4H15.8l-6.1 4.6c-.6.43-1.4 0-1.4-.75v-3.85h-.1a4.4 4.4 0 0 1-4.4-4.4v-12.7a4.4 4.4 0 0 1 4.4-4.4Z" fill="#DCE7EC" stroke="#36566D" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="11.7" cy="12.25" r="1.55" fill="#C65743"/>
-  <path d="M16 12.25h10.7" stroke="#36566D" stroke-width="2.25" stroke-linecap="round"/>
-  <circle cx="11.7" cy="17.8" r="1.45" fill="#36566D"/>
-  <path d="M16 17.8h8.1" stroke="#36566D" stroke-width="2.25" stroke-linecap="round"/>
-  <circle cx="11.7" cy="22.75" r="1.45" fill="#36566D"/>
-  <path d="M16 22.75h5.7" stroke="#36566D" stroke-width="2.25" stroke-linecap="round"/>
+  <mask id="session-list" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+    <path d="M10.75 6.5h14.5a4.25 4.25 0 0 1 4.25 4.25v11.75a4.25 4.25 0 0 1-4.25 4.25h-9.4l-5.3 4.37c-.55.47-1.4.06-1.4-.66v-3.71h-.1a4.25 4.25 0 0 1-4.25-4.25V10.75A4.25 4.25 0 0 1 10.75 6.5Z" fill="#fff"/>
+    <circle cx="12" cy="12.55" r="1.45" fill="#000"/>
+    <path d="M15.6 12.55h10.1" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="12" cy="17.3" r="1.25" fill="#000"/>
+    <path d="M15.6 17.3h8.6" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="12" cy="22.05" r="1.25" fill="#000"/>
+    <path d="M15.6 22.05h5.8" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+  </mask>
+  <defs>
+    <linearGradient id="session-gradient" x1="18" y1="6.5" x2="18" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54ECE7"/>
+      <stop offset="1" stop-color="#658EFF"/>
+    </linearGradient>
+  </defs>
+  <path d="M10.75 6.5h14.5a4.25 4.25 0 0 1 4.25 4.25v11.75a4.25 4.25 0 0 1-4.25 4.25h-9.4l-5.3 4.37c-.55.47-1.4.06-1.4-.66v-3.71h-.1a4.25 4.25 0 0 1-4.25-4.25V10.75A4.25 4.25 0 0 1 10.75 6.5Z" fill="url(#session-gradient)" mask="url(#session-list)"/>
 </svg>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 — 2026-12-25
+
+### Changed
+
+- The deletion dialog now stays open with an indeterminate progress bar until the request finishes. Success shows an auto-dismissing toast with the child count and any cleanup warnings; failure stays in the dialog with a retry action. `window.alert` is no longer used.
+- Toast styling now follows the current theme: a surface card with a semantic success or warning accent rail and glyph, host typography, and a short slide-in plus fade before auto-dismissal.
+- The conversation-list icon now uses the same cyan-to-blue gradient language as the default DSH plugin artwork.
+
 ## 0.1.2 — 2026-12-25
 
 ### Changed

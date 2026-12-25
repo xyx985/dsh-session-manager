@@ -16,7 +16,7 @@ dsh plugin --profile web add @xk8k/dsh-session-manager
 
 Click the `⋯` on a session row, or right-click the session, and choose "Delete session". The confirmation first shows the session title, ID, the number of internal child sessions that will also be deleted, and the work that will be stopped before deletion: a turn in progress, background jobs, scheduled reminders, and running subagents. Cancel makes no changes.
 
-After you confirm, the dialog closes immediately and deletion continues in the background. A successful deletion removes the session from the list. If the session being deleted is currently open—including when you are viewing one of its internal child sessions—the current session view is cleared and returns to New Session. Failures show an alert explaining why.
+After you confirm, the dialog stays open with an indeterminate progress bar until deletion finishes. On success the session is removed from the list and a toast shows the session title and child count; on failure the error stays in the dialog and a retry action appears when retrying is safe. Any cleanup steps that did not finish are also listed in the success toast. If the session being deleted is currently open—including when you are viewing one of its internal child sessions—the current session view is cleared and returns to New Session.
 
 Deleting a top-level session also deletes its internal child sessions. Ordinary forks are independent sessions and are kept. Project directories, Git worktrees and branches, uploaded attachments, and other sessions are not deleted.
 

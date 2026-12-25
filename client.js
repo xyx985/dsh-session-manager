@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const MUTATION_HEADER = 'x-dsh-session-manager'
     const MUTATION_HEADER_VALUE = 'delete-v1'
     const CONTEXT_ICON_KEY = 'xk8k-session-manager.trash'
+    const TOAST_TTL_MS = 2_000
 
     const ZH = {
       action: '删除会话',
@@ -43,6 +44,20 @@ window.__ModuleLoader__.load({
       errorNetwork: '无法连接 DSH，操作未执行。请重试。',
       errorPartial: '已删除 {deleted} 个内部子会话，但原会话尚未删除。请重试。',
       errorGeneric: '删除未完成。请检查会话状态后重试。',
+      errorDeleteFailed: '删除会话文件时失败，未完成的部分没有被报告为成功。请重试。',
+      errorReopenFailed: '会话当前无法被安全锁定，尚未删除。请重试。',
+      deletingTitle: '正在删除会话',
+      deletingMessage: '正在停止相关活动并清理会话记录，请不要关闭此页面。',
+      toastTitle: '已删除“{title}”',
+      toastChildren: '同时删除了 {count} 个内部子会话。',
+      toastWarnings: '部分清理未完成：{warnings}',
+      toastDismiss: '关闭通知',
+      warningWorkspace: '工作区引用',
+      warningProjection: '投影缓存',
+      warningLock: '写入锁',
+      warningDirectory: '会话目录',
+      warningRefresh: '列表刷新',
+      warningUnknown: '其他清理',
     }
 
     const EN = {
@@ -77,6 +92,20 @@ window.__ModuleLoader__.load({
       errorNetwork: 'Could not reach DSH. Nothing was deleted. Try again.',
       errorPartial: '{deleted} internal child session(s) were deleted, but the parent session was not deleted. Try again.',
       errorGeneric: 'The deletion did not finish. Check the session and try again.',
+      errorDeleteFailed: 'Deleting the session files failed. The incomplete operation was not reported as successful. Try again.',
+      errorReopenFailed: 'The session could not be locked safely, so it was not deleted. Try again.',
+      deletingTitle: 'Deleting session',
+      deletingMessage: 'Stopping related activity and cleaning up the session record. Do not close this page.',
+      toastTitle: 'Deleted “{title}”',
+      toastChildren: '{count} internal child session(s) were also deleted.',
+      toastWarnings: 'Some cleanup did not finish: {warnings}',
+      toastDismiss: 'Dismiss notification',
+      warningWorkspace: 'workspace references',
+      warningProjection: 'projection cache',
+      warningLock: 'write lock',
+      warningDirectory: 'session directory',
+      warningRefresh: 'list refresh',
+      warningUnknown: 'other cleanup',
     }
 
     const DIALOG_CSS = `
@@ -160,9 +189,85 @@ window.__ModuleLoader__.load({
 .dshsm-button:disabled,
 .dshsm-button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .dshsm-button:disabled:hover { background: transparent; }
+.dshsm-progress { height: 4px; margin-top: 18px; overflow: hidden; border-radius: 999px; background: var(--dsw-alias-bg-layer-1); }
+.dshsm-progress-bar { width: 45%; height: 100%; border-radius: inherit; background: var(--dsw-alias-brand-primary); transform: translateX(-110%); }
+.dshsm-toast {
+  --dshsm-toast-accent: var(--dsw-alias-state-success-primary);
+  position: fixed;
+  left: 50%;
+  top: 24px;
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 48px));
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-left: 3px solid var(--dshsm-toast-accent);
+  border-radius: var(--dsw-radius-lg, 16px);
+  box-shadow: var(--dsw-elevation-prominent);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.dshsm-toast--warn { --dshsm-toast-accent: var(--dsw-alias-state-warn-primary); }
+.dshsm-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--dshsm-toast-accent);
+}
+.dshsm-toast-title { font-weight: 600; }
+.dshsm-toast-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.dshsm-toast-warn { color: var(--dshsm-toast-accent); }
+.dshsm-toast-close {
+  flex: none;
+  margin: -1px -6px 0 0;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  opacity: 0.8;
+  pointer-events: auto;
+}
+.dshsm-toast-close:hover { color: var(--dsw-alias-label-primary); opacity: 1; }
+.dshsm-toast-close:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.dshsm-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 @media (prefers-reduced-motion: no-preference) {
   .dshsm-dialog[open] { animation: dshsm-dialog-in 120ms ease-out; }
   @keyframes dshsm-dialog-in { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
+  .dshsm-progress-bar { animation: dshsm-progress 1.25s ease-in-out infinite; }
+  @keyframes dshsm-progress { from { transform: translateX(-110%); } to { transform: translateX(280%); } }
+  .dshsm-toast { animation: dshsm-toast-in 160ms ease-out, dshsm-toast-fade 1000ms ease 1000ms forwards; }
+  @keyframes dshsm-toast-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes dshsm-toast-fade { to { opacity: 0; visibility: hidden; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dshsm-progress-bar { transform: none; }
 }
 `
 
@@ -170,6 +275,9 @@ window.__ModuleLoader__.load({
     let request = null
     let capability = 'checking'
     let deleting = false
+    let toast = null
+    let toastSeq = 0
+    let toastTimer = null
     const listeners = new Set()
 
     function announce() {
@@ -192,6 +300,24 @@ window.__ModuleLoader__.load({
       if (deleting === value) return
       deleting = value
       announce()
+    }
+    function showToast(value) {
+      toast = { ...value, key: ++toastSeq }
+      if (toastTimer !== null) clearTimeout(toastTimer)
+      toastTimer = setTimeout(() => {
+        toastTimer = null
+        toast = null
+        announce()
+      }, TOAST_TTL_MS)
+      announce()
+    }
+    function closeToast() {
+      if (toastTimer !== null) clearTimeout(toastTimer)
+      toastTimer = null
+      if (toast !== null) {
+        toast = null
+        announce()
+      }
     }
 
     function selectCurrentTopLevel(state) {
@@ -318,10 +444,16 @@ window.__ModuleLoader__.load({
           return 'errorNotFound'
         case 'session-corrupt':
         case 'session-unreadable':
+        case 'artifact-mismatch':
+        case 'artifact-unreadable':
           return 'errorCorrupt'
+        case 'artifact-delete-failed':
+          return 'errorDeleteFailed'
         case 'preview-expired':
         case 'invalid-preview':
           return 'errorExpired'
+        case 'session-reopen-failed':
+          return 'errorReopenFailed'
         case 'network-error':
           return 'errorNetwork'
         case 'partial-failure':
@@ -361,6 +493,89 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function cleanupWarningText(t, code) {
+      switch (code) {
+        case 'workspace-references':
+          return t('warningWorkspace')
+        case 'projection-cache':
+          return t('warningProjection')
+        case 'session-lock-release':
+          return t('warningLock')
+        case 'session-directory':
+          return t('warningDirectory')
+        case 'session-list-refresh':
+          return t('warningRefresh')
+        default:
+          return t('warningUnknown')
+      }
+    }
+
+    function ToastGlyph({ warning }) {
+      return h('svg', {
+        viewBox: '0 0 16 16',
+        width: 16,
+        height: 16,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      h('circle', { cx: 8, cy: 8, r: 6.5 }),
+      warning
+        ? h('g', null,
+          h('path', { d: 'M8 4.5v4.3' }),
+          h('circle', { cx: 8, cy: 11.4, r: 0.75, fill: 'currentColor', stroke: 'none' }))
+        : h('path', { d: 'M4.5 8 7 10.5 11.5 6' }),
+      )
+    }
+
+    function ToastView({ t }) {
+      const notice = React.useSyncExternalStore(subscribe, () => toast, () => toast)
+      const warnings = Array.isArray(notice?.warnings) ? notice.warnings : []
+      const warningText = warnings.map(code => cleanupWarningText(t, code)).join(t('activitySeparator'))
+      const summary = notice === null
+        ? ''
+        : [
+          t('toastTitle', { title: notice.title }),
+          notice.descendantCount > 0 ? t('toastChildren', { count: notice.descendantCount }) : '',
+          warnings.length > 0 ? t('toastWarnings', { warnings: warningText }) : '',
+        ].filter(Boolean).join(' ')
+      return h(React.Fragment, null,
+        h('div', {
+          className: 'dshsm-sr-only',
+          role: 'status',
+          'aria-live': 'polite',
+          'aria-atomic': 'true',
+        }, summary),
+        notice === null ? null : h('div', {
+          key: notice.key,
+          className: `dshsm-toast${warnings.length > 0 ? ' dshsm-toast--warn' : ''}`,
+        },
+          h('span', {
+            className: 'dshsm-toast-icon',
+          }, h(ToastGlyph, { warning: warnings.length > 0 })),
+          h('div', null,
+            h('div', { className: 'dshsm-toast-title' }, t('toastTitle', { title: notice.title })),
+            notice.descendantCount > 0
+              ? h('div', { className: 'dshsm-toast-detail' }, t('toastChildren', { count: notice.descendantCount }))
+              : null,
+            warnings.length > 0
+              ? h('div', { className: 'dshsm-toast-detail dshsm-toast-warn' },
+                t('toastWarnings', { warnings: warningText }))
+              : null,
+          ),
+          h('button', {
+            type: 'button',
+            className: 'dshsm-toast-close',
+            'aria-label': t('toastDismiss'),
+            onClick: closeToast,
+          }, '×'),
+        ),
+      )
+    }
+
     const TERMINAL_ERRORS = new Set([
       'forbidden',
       'unauthorized',
@@ -375,33 +590,6 @@ window.__ModuleLoader__.load({
 
     function canRetryPreview(error) {
       return !TERMINAL_ERRORS.has(error?.code)
-    }
-
-    async function performDeletion(ctx, entry, token, text, wasCurrent) {
-      try {
-        const result = await requestJson('/delete', {
-          method: 'POST',
-          mutation: true,
-          body: { token },
-        })
-        const current = currentSessionIdOf(ctx)
-        const deletedIds = Array.isArray(result?.deletedIds) ? result.deletedIds : []
-        const currentDeleted = current === undefined
-          ? wasCurrent
-          : current === entry.sessionId || deletedIds.includes(current)
-        if (currentDeleted) {
-          clearCurrentSession(ctx)
-        }
-        await refreshAfterDelete(ctx)
-      } catch (failure) {
-        if (failure?.code === 'partial-failure') await refreshAfterDelete(ctx)
-        const message = errorMessage(text, failure)
-        if (typeof window !== 'undefined' && typeof window.alert === 'function') {
-          window.alert(message)
-        }
-      } finally {
-        setDeleting(false)
-      }
     }
 
     function TrashIcon() {
@@ -439,8 +627,12 @@ window.__ModuleLoader__.load({
       }, [entry.key])
 
       useEffect(() => {
-        if (!exists) closeDelete()
-      }, [exists])
+        if (!exists && (phase === 'checking' || phase === 'confirm')) closeDelete()
+      }, [exists, phase])
+
+      useEffect(() => {
+        if (phase === 'deleting') dialogRef.current?.focus()
+      }, [phase])
 
       useEffect(() => {
         const controller = new AbortController()
@@ -480,15 +672,42 @@ window.__ModuleLoader__.load({
         setAttempt(value => value + 1)
       }
 
-      function confirm() {
-        if (!preview || deleting) return
+      const title = entry.displayTitle || entry.sessionId
+
+      async function confirm() {
+        if (!preview || deleting || phase === 'deleting') return
         const wasCurrent = viewedId === entry.sessionId
         setDeleting(true)
-        closeDelete()
-        void performDeletion(ctx, entry, preview.token, t, wasCurrent)
+        setError(null)
+        setPhase('deleting')
+        try {
+          const result = await requestJson('/delete', {
+            method: 'POST',
+            mutation: true,
+            body: { token: preview.token },
+          })
+          const current = currentSessionIdOf(ctx)
+          const deletedIds = Array.isArray(result?.deletedIds) ? result.deletedIds : []
+          const currentDeleted = current === undefined
+            ? wasCurrent
+            : current === entry.sessionId || deletedIds.includes(current)
+          if (currentDeleted) clearCurrentSession(ctx)
+          void refreshAfterDelete(ctx)
+          showToast({
+            title,
+            descendantCount: typeof result?.descendantCount === 'number' ? result.descendantCount : 0,
+            warnings: Array.isArray(result?.cleanupWarnings) ? result.cleanupWarnings : [],
+          })
+          closeDelete()
+        } catch (failure) {
+          if (failure?.code === 'partial-failure') void refreshAfterDelete(ctx)
+          setError(failure)
+          setPhase('error')
+        } finally {
+          setDeleting(false)
+        }
       }
 
-      const title = entry.displayTitle || entry.sessionId
       const activityItems = Array.isArray(preview?.activities) ? preview.activities : []
       const activityBlock = preview?.running
         ? h('div', { className: 'dshsm-activities', id: 'dshsm-activities', key: 'activities' },
@@ -529,6 +748,17 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dshsm-button dshsm-button-danger', onClick: confirm }, t('delete')),
           ),
         ]
+      } else if (phase === 'deleting') {
+        content = [
+          h('h2', { id: 'dshsm-title', key: 'title' }, t('deletingTitle')),
+          h('p', { id: 'dshsm-description', className: 'dshsm-secondary', key: 'message' }, t('deletingMessage')),
+          h('div', {
+            className: 'dshsm-progress',
+            role: 'progressbar',
+            'aria-label': t('deletingTitle'),
+            key: 'progress',
+          }, h('div', { className: 'dshsm-progress-bar' })),
+        ]
       } else if (phase === 'error') {
         const retryable = canRetryPreview(error)
         content = [
@@ -553,18 +783,28 @@ window.__ModuleLoader__.load({
         ]
       }
 
+      const describedBy = phase === 'confirm' && activityBlock
+        ? 'dshsm-description dshsm-activities'
+        : 'dshsm-description'
+
       return h('dialog', {
         ref: dialogRef,
         className: 'dshsm-dialog',
+        tabIndex: -1,
         role: 'dialog',
         'aria-modal': 'true',
         'aria-labelledby': 'dshsm-title',
-        'aria-describedby': activityBlock ? 'dshsm-description dshsm-activities' : 'dshsm-description',
+        'aria-describedby': describedBy,
+        'aria-busy': phase === 'deleting' ? 'true' : undefined,
         onCancel: (event) => {
           event.preventDefault()
-          closeDelete()
+          if (phase !== 'deleting') closeDelete()
         },
-      }, content)
+      }, content, h('div', {
+        className: 'dshsm-sr-only',
+        role: 'status',
+        'aria-live': 'polite',
+      }, phase === 'deleting' ? t('deletingMessage') : ''))
     }
 
     return {
@@ -599,6 +839,7 @@ window.__ModuleLoader__.load({
               useSessions: props.useSessions,
               t: text,
             }),
+            h(ToastView, { key: 'toast', t: text }),
           )
         }
 
@@ -651,6 +892,9 @@ window.__ModuleLoader__.load({
           capabilityController.abort()
           request = null
           deleting = false
+          if (toastTimer !== null) clearTimeout(toastTimer)
+          toastTimer = null
+          toast = null
           listeners.clear()
         }, 'session-manager capability request')
 
